@@ -47,5 +47,6 @@ serviceAccountKey.json
 # Private API credentials
 .env
 .env.*
+!.env.example
 scripts/.env
 serviceAccountKey.json

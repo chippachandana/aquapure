@@ -1,553 +1,123 @@
+import React, { useMemo, useState } from 'react';
+import { FlatList, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import ProductImage from '../components/ProductImage';
+import { Chip, Empty, Screen } from '../components/ui';
+import { makeStyles, useTheme } from '../theme';
+import { canBuy, changeQuantity, minimumQuantity, unitPrice } from '../utils/cart';
+import { rupees } from '../utils/format';
 
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  FlatList,
-  ScrollView,
-  StyleSheet,
-  Image,
-  Alert,
-  SafeAreaView,
-  StatusBar,
-} from 'react-native';
+const CATEGORY_ORDER = ['RO', 'UV', 'UF', 'RO + UV', 'RO + UV + UF', 'Alkaline', 'Dispenser', 'Pump', 'Filter', 'Spare Part'];
 
-import CartScreen from './CartScreen';
-import { signOut } from 'firebase/auth';
-import { auth, db } from '../firebase';
-
-import {
-  collection,
-  onSnapshot,
-  query,
-  orderBy,
-} from 'firebase/firestore';
-
-const categories = [
-  'All',
-  'RO',
-  'UV',
-  'UF',
-  'RO + UV',
-  'RO + UV + UF',
-  'Alkaline',
-];
-
-export default function HomeScreen({ profile }) {
-  const [products, setProducts] = useState([]);
-  const [productsLoading, setProductsLoading] = useState(true);
-  const [productsError, setProductsError] = useState('');
+export default function HomeScreen({
+  profile, products, loading, error, cart, setCart, isDealer, cartCount, unread, onOpenCart, onOpenNotifications, onOpenProduct,
+}) {
+  const styles = useStyles();
+  const { colors } = useTheme();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
-  const [cart, setCart] = useState({});
-  const [currentScreen, setCurrentScreen] = useState('home');
 
-  // Fetch products from Firestore in real time
-  useEffect(() => {
-    const productsQuery = query(
-      collection(db, 'products'),
-      orderBy('id')
-    );
+  // Only offer categories that exist in the catalog.
+  const categories = useMemo(() => {
+    const present = new Set(products.map((product) => product.category));
+    return ['All', ...CATEGORY_ORDER.filter((name) => present.has(name)), ...[...present].filter((name) => !CATEGORY_ORDER.includes(name))];
+  }, [products]);
 
-    const unsubscribe = onSnapshot(
-      productsQuery,
-      (snapshot) => {
-        const productList = snapshot.docs.map((document) => ({
-          ...document.data(),
-          id: document.id,
-        }));
+  const filtered = useMemo(() => {
+    const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return products.filter((product) => (category === 'All' || product.category === category)
+      && words.every((word) => `${product.name} ${product.category} ${product.description || ''}`.toLowerCase().includes(word)));
+  }, [products, search, category]);
 
-        setProducts(productList);
-        setProductsLoading(false);
-        setProductsError('');
-      },
-      (error) => {
-        console.error('Product loading error:', error);
-        setProductsError(error.message);
-        setProductsLoading(false);
-      }
-    );
-
-    return () => unsubscribe();
-  }, []);
-
-  // Search and category filtering
-  const filteredProducts = products.filter((product) => {
-    const matchesSearch = product.name
-      .toLowerCase()
-      .includes(search.toLowerCase());
-
-    const matchesCategory =
-      category === 'All' ||
-      product.category === category;
-
-    return matchesSearch && matchesCategory;
-  });
-
-  // Calculate cart item count
-  const cartCount = Object.values(cart).reduce(
-    (total, quantity) => total + quantity,
-    0
-  );
-
-  // Add product with stock validation
-  const addToCart = (product) => {
-    setCart((previous) => {
-      const quantity = previous[product.id] || 0;
-
-      if (quantity >= product.stock) {
-        return previous;
-      }
-
-      return {
-        ...previous,
-        [product.id]: quantity + 1,
-      };
-    });
-  };
-
-  // Display product details
-  const showDetails = (product) => {
-    Alert.alert(
-      product.name,
-      `${product.description}\n\n` +
-      `Price: ₹${product.price.toLocaleString('en-IN')}\n` +
-      `Capacity: ${product.capacity}\n` +
-      `Warranty: ${product.warranty}\n` +
-      `Stock: ${product.stock}`,
-      [
-        {
-          text: 'Close',
-          style: 'cancel',
-        },
-        {
-          text: 'Add to Cart',
-          onPress: () => addToCart(product),
-        },
-      ]
-    );
-  };
-
-  // Navigate to cart
-  const showCart = () => {
-    setCurrentScreen('cart');
-  };
-
-  // Product card
-  const renderProduct = ({ item }) => (
-    <View style={styles.productCard}>
-      <TouchableOpacity onPress={() => showDetails(item)}>
-        {item.image ? (
-          <Image
-            source={{ uri: item.image }}
-            style={styles.productImage}
-          />
-        ) : (
-          <View style={styles.imagePlaceholder}>
-            <Text style={styles.waterIcon}>💧</Text>
-
-            <Text style={styles.placeholderText}>
-              AquaPure
-            </Text>
-          </View>
-        )}
-
-        <Text
-          style={styles.productName}
-          numberOfLines={2}
-        >
-          {item.name}
-        </Text>
-
-        <Text style={styles.capacity}>
-          {item.capacity} | {item.category}
-        </Text>
-
-        <Text style={styles.price}>
-          ₹{item.price.toLocaleString('en-IN')}
-        </Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={[
-          styles.addButton,
-          (cart[item.id] || 0) >= item.stock &&
-            styles.disabledButton,
-        ]}
-        disabled={(cart[item.id] || 0) >= item.stock}
-        onPress={() => addToCart(item)}
-      >
-        <Text style={styles.buttonText}>
-          {item.stock === 0
-            ? 'Out of Stock'
-            : (cart[item.id] || 0) >= item.stock
-            ? `Added (${cart[item.id]}) - Max`
-            : cart[item.id]
-            ? `Added (${cart[item.id]}) +`
-            : 'Add to Cart'}
-        </Text>
-      </TouchableOpacity>
-    </View>
-  );
-
-  // Display shopping cart screen
-  if (currentScreen === 'cart') {
+  const renderProduct = ({ item }) => {
+    const inCart = cart[item.id] || 0;
+    const available = canBuy(item, isDealer);
+    const full = inCart >= item.stock;
+    const minimum = minimumQuantity(item, isDealer);
+    const label = !available ? 'Out of Stock' : full ? `In cart (${inCart}) - Max` : inCart ? `In cart (${inCart}) +` : isDealer ? `Add ${minimum} units` : 'Add to Cart';
     return (
-      <CartScreen
-        products={products}
-        cart={cart}
-        setCart={setCart}
-        onBack={() => setCurrentScreen('home')}
-        onCheckout={(items, total) => {
-          Alert.alert(
-            'Checkout',
-            `Total: ₹${total.toLocaleString('en-IN')}`
-          );
-        }}
-      />
+      <View style={styles.product}>
+        <TouchableOpacity onPress={() => onOpenProduct(item)} accessibilityRole="button" accessibilityLabel={`View ${item.name}`}>
+          <ProductImage uri={item.image} style={styles.image} />
+          <Text style={styles.name} numberOfLines={2}>{item.name}</Text>
+          <Text style={styles.meta} numberOfLines={1}>{[item.capacity, item.category].filter(Boolean).join(' | ')}</Text>
+          <Text style={styles.price}>{rupees(unitPrice(item, isDealer))}</Text>
+          {isDealer ? <Text style={styles.retail}>Retail {rupees(item.price)}</Text> : null}
+          <Text style={[styles.stock, item.stock <= 5 && styles.lowStock]}>
+            {!available ? 'Out of stock' : item.stock <= 5 ? `Only ${item.stock} left` : isDealer ? `${item.stock} in stock` : 'In stock'}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.add, (!available || full) && styles.addDisabled]} disabled={!available || full}
+          onPress={() => setCart((previous) => changeQuantity(previous, item, 1, isDealer))} accessibilityRole="button">
+          <Text style={styles.addText}>{label}</Text>
+        </TouchableOpacity>
+      </View>
     );
-  }
+  };
 
-  // Main home screen
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar
-        backgroundColor="#075985"
-        barStyle="light-content"
-      />
-
+    <Screen>
       <View style={styles.header}>
         <View style={styles.headerRow}>
-          <Text style={styles.logo}>
-            💧 AquaPure
-          </Text>
-
-          <TouchableOpacity onPress={showCart}>
-            <Text style={styles.cartText}>
-              🛒 {cartCount}
-            </Text>
+          <Text style={styles.logo}>💧 AquaPure</Text>
+          <TouchableOpacity onPress={onOpenNotifications} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Notifications, ${unread} unread`}>
+            <Text style={styles.headerIcon}>🔔{unread ? ` ${unread}` : ''}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={onOpenCart} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Cart, ${cartCount} items`}>
+            <Text style={styles.headerIcon}>🛒 {cartCount}</Text>
           </TouchableOpacity>
         </View>
-
-        <Text style={styles.welcome}>
-          Welcome, {profile?.name || 'Customer'}!
-        </Text>
-
-        <TextInput
-          style={styles.search}
-          placeholder="Search water purifiers..."
-          placeholderTextColor="#64748b"
-          value={search}
-          onChangeText={setSearch}
-        />
+        <Text style={styles.welcome}>Welcome, {profile.name || 'Customer'}!{isDealer ? '  •  Approved dealer' : ''}</Text>
+        <TextInput style={styles.search} placeholder="Search purifiers, filters, pumps..." placeholderTextColor={colors.muted}
+          value={search} onChangeText={setSearch} returnKeyType="search" accessibilityLabel="Search products" />
       </View>
-
       <FlatList
-        data={filteredProducts}
-        keyExtractor={(item) => item.id}
-        renderItem={renderProduct}
-        numColumns={2}
-        contentContainerStyle={styles.list}
-        columnWrapperStyle={styles.productRow}
-        showsVerticalScrollIndicator={false}
-        ListHeaderComponent={
+        data={filtered} keyExtractor={(item) => item.id} renderItem={renderProduct} numColumns={2}
+        contentContainerStyle={styles.list} columnWrapperStyle={styles.columns} showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled" initialNumToRender={8}
+        ListHeaderComponent={(
           <View>
             <View style={styles.banner}>
-              <Text style={styles.bannerTitle}>
-                Pure Water, Better Life
-              </Text>
-
-              <Text style={styles.bannerSubtitle}>
-                Discover our range of water purifiers
-              </Text>
+              <Text style={styles.bannerTitle}>{isDealer ? 'Wholesale Catalog' : 'Pure Water, Better Life'}</Text>
+              <Text style={styles.bannerText}>{isDealer ? 'Dealer prices with minimum bulk quantities' : 'Purifiers, dispensers, pumps, filters and spares'}</Text>
             </View>
-
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.categories}
-            >
-              {categories.map((item) => (
-                <TouchableOpacity
-                  key={item}
-                  onPress={() => setCategory(item)}
-                  style={[
-                    styles.categoryButton,
-                    category === item &&
-                      styles.activeCategory,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.categoryText,
-                      category === item &&
-                        styles.activeCategoryText,
-                    ]}
-                  >
-                    {item}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categories}>
+              {categories.map((name) => <Chip key={name} label={name} selected={category === name} onPress={() => setCategory(name)} />)}
             </ScrollView>
-
-            <Text style={styles.sectionTitle}>
-              Products ({filteredProducts.length})
-            </Text>
+            <Text style={styles.section}>Products ({filtered.length})</Text>
           </View>
-        }
-        ListEmptyComponent={
-          <Text style={styles.emptyText}>
-            {productsLoading
-              ? 'Loading products...'
-              : productsError
-              ? `Unable to load products: ${productsError}`
-              : 'No products found.'}
-          </Text>
-        }
+        )}
+        ListEmptyComponent={(
+          <Empty loading={loading} icon={error ? '⚠️' : '🔍'} title={error ? 'Unable to load products' : 'No products found'}
+            message={error || 'Try another search or category.'} />
+        )}
       />
-
-      <View style={styles.bottomNav}>
-        <TouchableOpacity
-          onPress={() => {
-            setCategory('All');
-            setSearch('');
-            setCurrentScreen('home');
-          }}
-        >
-          <Text style={styles.navIcon}>🏠</Text>
-          <Text style={styles.navText}>Home</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity onPress={showCart}>
-          <Text style={styles.navIcon}>🛒</Text>
-          <Text style={styles.navText}>Cart</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() =>
-            Alert.alert(
-              'Profile',
-              `${profile?.name}\n${profile?.email}`,
-              [
-                {
-                  text: 'Close',
-                },
-                {
-                  text: 'Logout',
-                  onPress: () => signOut(auth),
-                },
-              ]
-            )
-          }
-        >
-          <Text style={styles.navIcon}>👤</Text>
-          <Text style={styles.navText}>Profile</Text>
-        </TouchableOpacity>
-      </View>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
-// Styles
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f1f5f9',
-    paddingTop: StatusBar.currentHeight || 0,
-  },
-
-  header: {
-    backgroundColor: '#075985',
-    padding: 18,
-  },
-
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-
-  logo: {
-    color: '#ffffff',
-    fontSize: 25,
-    fontWeight: 'bold',
-  },
-
-  cartText: {
-    color: '#ffffff',
-    fontSize: 22,
-  },
-
-  welcome: {
-    color: '#bae6fd',
-    marginTop: 8,
-    marginBottom: 14,
-  },
-
-  search: {
-    backgroundColor: '#ffffff',
-    borderRadius: 10,
-    padding: 12,
-    fontSize: 15,
-    color: '#0f172a',
-  },
-
-  list: {
-    padding: 12,
-    paddingBottom: 20,
-  },
-
-  banner: {
-    backgroundColor: '#dbeafe',
-    padding: 20,
-    borderRadius: 14,
-    marginBottom: 15,
-  },
-
-  bannerTitle: {
-    fontSize: 21,
-    fontWeight: 'bold',
-    color: '#075985',
-  },
-
-  bannerSubtitle: {
-    color: '#0369a1',
-    marginTop: 6,
-  },
-
-  categories: {
-    marginBottom: 15,
-  },
-
-  categoryButton: {
-    backgroundColor: '#e2e8f0',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 20,
-    marginRight: 8,
-  },
-
-  activeCategory: {
-    backgroundColor: '#075985',
-  },
-
-  categoryText: {
-    color: '#334155',
-    fontWeight: '600',
-  },
-
-  activeCategoryText: {
-    color: '#ffffff',
-  },
-
-  sectionTitle: {
-    fontSize: 19,
-    fontWeight: 'bold',
-    color: '#0f172a',
-    marginBottom: 12,
-  },
-
-  productRow: {
-    justifyContent: 'space-between',
-  },
-
-  productCard: {
-    width: '48.5%',
-    backgroundColor: '#ffffff',
-    padding: 10,
-    borderRadius: 12,
-    marginBottom: 12,
-    elevation: 2,
-  },
-
-  productImage: {
-    width: '100%',
-    height: 125,
-    resizeMode: 'contain',
-  },
-
-  imagePlaceholder: {
-    height: 125,
-    backgroundColor: '#e0f2fe',
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  waterIcon: {
-    fontSize: 48,
-  },
-
-  placeholderText: {
-    color: '#075985',
-    fontWeight: 'bold',
-  },
-
-  productName: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: '#0f172a',
-    marginTop: 10,
-    minHeight: 40,
-  },
-
-  capacity: {
-    color: '#64748b',
-    fontSize: 11,
-    marginVertical: 5,
-  },
-
-  price: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#075985',
-    marginVertical: 5,
-  },
-
-  addButton: {
-    backgroundColor: '#0284c7',
-    padding: 10,
-    borderRadius: 7,
-    alignItems: 'center',
-    marginTop: 5,
-  },
-
-  disabledButton: {
-    backgroundColor: '#94a3b8',
-  },
-
-  buttonText: {
-    color: '#ffffff',
-    fontWeight: 'bold',
-    fontSize: 12,
-  },
-
-  emptyText: {
-    textAlign: 'center',
-    marginTop: 30,
-    color: '#64748b',
-  },
-
-  bottomNav: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    backgroundColor: '#ffffff',
-    paddingVertical: 12,
-    borderTopWidth: 1,
-    borderColor: '#e2e8f0',
-  },
-
-  navIcon: {
-    fontSize: 23,
-    textAlign: 'center',
-  },
-
-  navText: {
-    fontSize: 12,
-    color: '#075985',
-    textAlign: 'center',
-    marginTop: 3,
-  },
-});
+const useStyles = makeStyles((c) => ({
+  header: { backgroundColor: c.header, padding: 18, paddingTop: 10 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 18 },
+  logo: { flex: 1, color: '#FFFFFF', fontSize: 25, fontWeight: 'bold' },
+  headerIcon: { color: '#FFFFFF', fontSize: 19 },
+  welcome: { color: c.headerText, marginTop: 6, marginBottom: 12 },
+  search: { backgroundColor: c.card, borderRadius: 10, padding: 12, fontSize: 15, color: c.text },
+  list: { padding: 12, paddingBottom: 20 },
+  banner: { backgroundColor: c.soft, padding: 20, borderRadius: 14, marginBottom: 14 },
+  bannerTitle: { fontSize: 21, fontWeight: 'bold', color: c.accent },
+  bannerText: { color: c.accent, marginTop: 5 },
+  categories: { gap: 8, paddingBottom: 14 },
+  section: { fontSize: 18, fontWeight: 'bold', color: c.text, marginBottom: 12 },
+  columns: { justifyContent: 'space-between' },
+  product: { width: '48.5%', backgroundColor: c.card, padding: 10, borderRadius: 12, marginBottom: 12, elevation: 2, justifyContent: 'space-between' },
+  image: { width: '100%', height: 130 },
+  name: { fontSize: 15, fontWeight: 'bold', color: c.text, marginTop: 10, minHeight: 40 },
+  meta: { color: c.muted, fontSize: 12, marginTop: 4 },
+  price: { fontSize: 18, fontWeight: 'bold', color: c.accent, marginTop: 5 },
+  retail: { color: c.muted, fontSize: 12, textDecorationLine: 'line-through' },
+  stock: { fontSize: 12, color: c.success, marginTop: 3 },
+  lowStock: { color: c.danger },
+  add: { backgroundColor: c.primary, padding: 11, borderRadius: 8, alignItems: 'center', marginTop: 9 },
+  addDisabled: { backgroundColor: c.disabled },
+  addText: { color: c.onPrimary, fontWeight: 'bold', fontSize: 12 },
+}));

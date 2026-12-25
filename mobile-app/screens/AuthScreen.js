@@ -86,7 +86,8 @@ export default function AuthScreen() {
             name: name.trim(),
             email: cleanEmail,
             role: role,
-            status: 'pending',
+            // Only dealers need admin approval.
+            status: role === 'dealer' ? 'pending' : 'active',
             createdAt: serverTimestamp(),
           });
         } catch (profileError) {
@@ -153,6 +154,7 @@ export default function AuthScreen() {
                 placeholderTextColor="#94A3B8"
                 value={name}
                 onChangeText={setName}
+                maxLength={80}
               />
 
               <Text style={styles.label}>Register as</Text>

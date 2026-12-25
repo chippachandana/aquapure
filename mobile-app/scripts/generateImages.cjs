@@ -39,7 +39,16 @@ async function generateImage(product) {
   const number = Number(product.id.replace('WP', ''));
   const color = colors[(number - 1) % colors.length];
 
-  const prompt = `
+  const isPurifier = !['Dispenser', 'Pump', 'Filter', 'Spare Part'].includes(product.category);
+
+  // Accessories are drawn from their own description so the image matches the name.
+  const prompt = !isPurifier ? `
+    Photorealistic professional e-commerce product photograph.
+    ${product.description}
+    Single complete product centered on a pure white background.
+    Studio lighting, sharp focus, realistic materials.
+    No people, no text, no captions, no watermark.
+  ` : `
     Photorealistic professional e-commerce product photograph
     of a modern AquaPure ${product.category} drinking water purifier.
     Model: ${product.name}.

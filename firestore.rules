@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -9,32 +8,94 @@ service cloud.firestore {
     }
 
     function isOwner(userId) {
-      return signedIn() &&
-        request.auth.uid == userId;
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    // The admin claim can only be set with the Admin SDK (scripts/setAdmin.cjs).
+    function isAdmin() {
+      return signedIn() && request.auth.token.get('admin', false) == true;
+    }
+
+    function shortText(value, max) {
+      return value is string && value.size() <= max;
+    }
+
+    function validAddress(address) {
+      return address is map
+        && address.keys().hasOnly(['line1', 'area', 'city', 'state', 'pincode', 'latitude', 'longitude'])
+        && shortText(address.get('line1', ''), 200)
+        && shortText(address.get('area', ''), 200)
+        && shortText(address.get('city', ''), 80)
+        && shortText(address.get('state', ''), 80)
+        && shortText(address.get('pincode', ''), 6)
+        && (address.get('latitude', null) == null || address.latitude is number)
+        && (address.get('longitude', null) == null || address.longitude is number);
     }
 
     // User profiles
     match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
 
       allow create: if isOwner(userId)
-        && request.resource.data.role in ['customer', 'dealer']
-        && request.resource.data.status == 'pending'
-        && request.resource.data.keys().hasAll([
-          'role', 'status'
-        ]);
+        && request.resource.data.keys().hasAll(['uid', 'name', 'email', 'role', 'status', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'role', 'status', 'createdAt'])
+        && request.resource.data.uid == userId
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name.size() > 0
+        && shortText(request.resource.data.name, 80)
+        && request.resource.data.createdAt == request.time
+        && ((request.resource.data.role == 'customer' && request.resource.data.status in ['active', 'pending'])
+          || (request.resource.data.role == 'dealer' && request.resource.data.status == 'pending'));
 
-      allow read: if isOwner(userId);
-
+      // Role, status and email can never be changed from a client.
       allow update: if isOwner(userId)
-        && request.resource.data.diff(resource.data)
-          .affectedKeys().hasOnly(['name', 'phone', 'address']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'address'])
+        && request.resource.data.name.size() > 0
+        && shortText(request.resource.data.name, 80)
+        && shortText(request.resource.data.get('phone', ''), 15)
+        && (!('address' in request.resource.data) || validAddress(request.resource.data.address));
 
       allow delete: if false;
+
+      // Push tokens: the owner may write them, nobody may read them from a client.
+      match /devices/{deviceId} {
+        allow create, update: if isOwner(userId)
+          && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
+          && shortText(request.resource.data.token, 4096)
+          && shortText(request.resource.data.platform, 20)
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(userId);
+      }
     }
 
-    // Product catalog
+    // Product catalog: price and stock change only through the server.
     match /products/{productId} {
       allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // Orders and service requests are created and updated only by the server,
+    // which checks prices, stock, dealer approval and payment signatures.
+    match /orders/{orderId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.customerId == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /serviceRequests/{requestId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.customerId == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow update: if signedIn() && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read == true;
+      allow create, delete: if false;
+    }
+
+    match /instagramPosts/{postId} {
+      allow read: if isAdmin();
       allow write: if false;
     }
 
