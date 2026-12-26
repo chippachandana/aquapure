@@ -40,7 +40,8 @@ export default function ShopApp({ uid, profile }) {
   const [stack, setStack] = useState([{ name: 'home' }]);
   const current = stack[stack.length - 1];
 
-  const catalog = useMemo(() => [...products.data].sort((a, b) => a.id.localeCompare(b.id)), [products.data]);
+  // Products stay hidden until their image is ready.
+  const catalog = useMemo(() => products.data.filter((item) => item.image).sort((a, b) => a.id.localeCompare(b.id)), [products.data]);
   const summary = useMemo(() => summarizeCart(catalog, cart, isDealer), [catalog, cart, isDealer]);
   const sortedOrders = useMemo(() => [...orders.data].sort(newestFirst), [orders.data]);
   const sortedServices = useMemo(() => [...services.data].sort(newestFirst), [services.data]);

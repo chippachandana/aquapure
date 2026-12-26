@@ -16,7 +16,7 @@ export default function CheckoutScreen({ profile, summary, isDealer, onBack, onP
   const styles = useStyles();
   const [contact, setContact] = useState({ name: profile.name || '', email: profile.email || '', phone: profile.phone || '' });
   const [address, setAddress] = useState({ ...emptyAddress, ...profile.address });
-  const [method, setMethod] = useState('razorpay');
+  const [method, setMethod] = useState('cod');
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);

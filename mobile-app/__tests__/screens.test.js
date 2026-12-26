@@ -13,8 +13,9 @@ const mockAt = { toDate: () => new Date('2026-12-25T10:00:00Z'), toMillis: () =>
 const mockAddress = { line1: '12 Lake Road', area: 'Saidapet', city: 'Chennai', state: 'Tamil Nadu', pincode: '600015', latitude: 13, longitude: 80 };
 const mockData = {
   products: [
-    { id: 'WP001', name: 'AquaPure Classic RO', category: 'RO', price: 8999, wholesalePrice: 7199, stock: 20, minimumBulkQuantity: 5, capacity: '10 Litres', warranty: '1 Year', description: 'Clean water', image: null },
-    { id: 'WP061', name: 'AquaPure Dispenser', category: 'Dispenser', price: 1000, wholesalePrice: 800, stock: 0, minimumBulkQuantity: 5, capacity: '20 Litres', warranty: '1 Year', description: 'Cooler', image: null },
+    { id: 'WP001', name: 'AquaPure Classic RO', category: 'RO', price: 8999, wholesalePrice: 7199, stock: 20, minimumBulkQuantity: 5, capacity: '10 Litres', warranty: '1 Year', description: 'Clean water', image: "https://example.com/p.jpg" },
+    { id: 'WP061', name: 'AquaPure Dispenser', category: 'Dispenser', price: 1000, wholesalePrice: 800, stock: 0, minimumBulkQuantity: 5, capacity: '20 Litres', warranty: '1 Year', description: 'Cooler', image: "https://example.com/p.jpg" },
+    { id: 'WP062', name: 'AquaPure Unfinished', category: 'Dispenser', price: 1000, wholesalePrice: 800, stock: 0, minimumBulkQuantity: 5, capacity: '20 Litres', warranty: '1 Year', description: 'Cooler', image: null },
   ],
   orders: [{
     id: 'AQP-1', orderId: 'AQP-1', orderType: 'retail', items: [{ productId: 'WP001', name: 'AquaPure Classic RO', unitPrice: 8999, quantity: 1, lineTotal: 8999 }],
@@ -50,6 +51,7 @@ test('customer browses, adds to cart and places a COD order', async () => {
   callApi.mockResolvedValue({ orderId: 'AQP-1', orderStatus: 'placed' });
   await show(<ShopApp uid="u" profile={customer} />);
   expect(screen.getByText('Out of Stock')).toBeTruthy();
+  expect(screen.queryByText(/Unfinished/)).toBeNull();
   await press(screen.getByText('Add to Cart'));
   await press(screen.getByText('Cart (1)'));
   await press(screen.getByText('Continue to Checkout'));
@@ -69,7 +71,7 @@ test('a failed order keeps the cart and shows the reason', async () => {
   await press(screen.getByText('Add to Cart'));
   await press(screen.getByText('Cart (1)'));
   await press(screen.getByText('Continue to Checkout'));
-  await press(screen.getByText(/Continue to Pay/));
+  await press(screen.getByText(/Place Order/));
   await waitFor(() => screen.getByText('Only 0 left in stock.'));
   await press(screen.getByLabelText('Back'));
   expect(screen.getByText('Continue to Checkout')).toBeTruthy();
@@ -80,7 +82,7 @@ test('checkout stops on an invalid address', async () => {
   await press(screen.getByText('Add to Cart'));
   await press(screen.getByText('Cart (1)'));
   await press(screen.getByText('Continue to Checkout'));
-  await press(screen.getByText(/Continue to Pay/));
+  await press(screen.getByText(/Place Order/));
   expect(screen.getByText('Enter a valid 6-digit PIN code.')).toBeTruthy();
   expect(callApi).not.toHaveBeenCalled();
 });

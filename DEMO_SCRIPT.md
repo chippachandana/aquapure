@@ -1,31 +1,30 @@
 # Recording plan: target 2:40, maximum 3:00
 
-The PDF asks for the phone, admin panel and Firestore side by side, and **no cuts or speed-up in the sync segment**. The safest choice is one continuous take.
+The PDF asks for the phone, admin panel and Firestore side by side, with **no cuts or speed-up in the sync segment**. Record one continuous take.
+
+This script uses only features that have worked live. The push line is conditional: use it only if a push arrived on your phone.
 
 ## Before recording
 
-- Use the APK, not Expo Go, so push works. Mirror the phone with scrcpy or similar.
-- Left: phone. Middle: live Vercel admin on Orders. Right: Firestore console on `orders`.
-- Save a delivery address and phone number in the customer profile.
-- Register a dealer and leave it pending. Stay logged out of it.
-- Have the scheduled n8n run and the Instagram post open in tabs.
-- Hide keys, tokens and personal messages. Rehearse twice with a timer.
+- Use the APK, not Expo Go. Keep one customer logged in, with phone and address saved in the profile.
+- PC screen: [live admin](https://aquapure-admin-zeta.vercel.app) on **Orders** on the left, Firestore console on the `orders` collection on the right. Show the phone beside them (mirrored, or both filmed by a second camera).
+- Keep one dealer **pending**, and know its login.
+- Hide keys, tokens and personal messages. Turn on Do Not Disturb on the PC.
 
 ## Script
 
 | Time | Show | Say |
 |---|---|---|
-| 0:00-0:10 | All three windows | "AquaPure: Android app, live admin panel and Firestore, all on one Firebase project." |
-| 0:10-0:30 | Log in as customer, scroll, filter by category, open a product, zoom, dark mode | "80 products with AI images that match each name." |
-| 0:30-0:45 | Add to cart, checkout, pick the address on the map | "The map uses OpenStreetMap, so there is no billing." |
-| 0:45-1:05 | Pay with the Razorpay test card, success screen | "The server checks the signature before the order is marked paid." |
-| **1:05-1:25** | **Uncut.** Order ID on the phone (5 s), same ID in admin without refresh (5 s), same ID in Firestore (5 s) | "Same order ID in all three, live." |
-| 1:25-1:40 | Mark the order confirmed; phone updates; show push, email and SMS | "The status change reaches the customer immediately." |
-| 1:40-2:10 | Approve the dealer, log in, wholesale prices, bulk order, order history | "Only approved dealers get wholesale prices, and the server enforces the 5-unit minimum." |
-| 2:10-2:18 | Service booking in the service desk | "Service requests sync the same way." |
-| 2:18-2:40 | n8n schedule trigger, past scheduled run, Instagram post with caption and hashtags | "This runs daily with no manual input." |
+| 0:00-0:12 | Phone, admin and Firestore together | "This is AquaPure: an Android app, a live admin panel on Vercel, and one Firebase database." |
+| 0:12-0:35 | Scroll the catalog, search, filter by category, open a product | "The catalog has 60 water purifiers with AI-generated images, loaded live from Firestore." |
+| 0:35-0:55 | Add to cart, checkout, Cash on Delivery | "The app sends only product IDs and quantities. The server sets prices and checks stock." |
+| **0:55-1:20** | **Uncut.** Place the order. Order ID on the phone, the same ID in admin without a refresh, the same ID in Firestore. Hold each for 5 seconds | "The same order ID appears in all three, with no refresh." |
+| 1:20-1:40 | Admin: change the order to Confirmed. Phone: new status | "The status change reaches the customer live." If push worked: "and as a push notification." |
+| 1:40-2:10 | Phone: log in as the pending dealer. Admin: Approve. Phone: wholesale catalog opens. Place a 5-unit order | "Dealers get wholesale prices only after approval, with a minimum of 5 units." |
+| 2:10-2:22 | Admin: Service page with a booking made from the app | "Service bookings arrive the same way." |
+| 2:22-2:40 | The n8n workflow, or its file in GitHub | "The daily Instagram workflow is built, but it hasn't published yet: its access token is pending. Razorpay is integrated, but its sign-up needs PAN verification, so today's orders use Cash on Delivery." |
 
-If time is short, drop the service booking. The PDF's recording table does not list it.
+Running late? Cut the search and filter part, never the sync segment.
 
 ## Questions to be ready for
 
