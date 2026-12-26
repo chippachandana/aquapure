@@ -6,7 +6,7 @@ Deadline: 26 December 2026, 3:00 PM IST.
 
 | Item | URL |
 |---|---|
-| GitHub repository | _add after pushing_ |
+| GitHub repository | https://github.com/chippachandana/aquapure |
 | Live admin panel | https://aquapure-admin-zeta.vercel.app |
 | Android APK | _add the final link_ |
 | Demo video (Google Drive) | _add after uploading_ |
@@ -27,5 +27,5 @@ Deadline: 26 December 2026, 3:00 PM IST.
 
 - **Razorpay:** built, inactive. Sign-up requires PAN verification, so no payment has been made.
 - **Dispensers, pumps, filters, spares:** 20 products exist in Firestore but are hidden in the app because their images could not be generated (Cloudflare error 4006).
-- **Email and SMS:** built, provider accounts not connected.
+- **Email and SMS:** built, EmailJS connected but no delivery confirmed yet; SMS account not connected.
 - **Instagram:** workflow built, not run live, nothing published.

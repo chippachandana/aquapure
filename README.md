@@ -24,7 +24,7 @@ Califnco Round 1 technical assignment. One Firebase project connects an Android 
 | Service booking | Working live |
 | Push notifications (FCM) | Built; see `TESTING.md` for the test result |
 | Razorpay test mode | Built, inactive: sign-up requires PAN verification |
-| Email (EmailJS) and SMS (TextBee) | Built, provider accounts not connected |
+| Email (EmailJS) and SMS (TextBee) | Email connected, delivery not yet confirmed. SMS account not connected |
 | Daily Instagram workflow (n8n) | Built, not run live, nothing published |
 | 20 dispensers, pumps, filters and spares | In Firestore, hidden in the app until their images are generated |
 
